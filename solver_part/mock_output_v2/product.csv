@@ -1,0 +1,9 @@
+﻿product_id,product_code,product_name,product_type,lifecycle_status
+PRD0001,P-SUV-01,SUV-BASE-01,VehicleFamily,ACTIVE
+PRD0002,P-SEDAN-02,SEDAN-PLUS-02,VehicleFamily,ACTIVE
+PRD0003,P-COUPE-03,COUPE-PRO-03,VehicleFamily,NPI
+PRD0004,P-MPV-04,MPV-MAX-04,VehicleFamily,ACTIVE
+PRD0005,P-SUV-05,SUV-BASE-05,VehicleFamily,ACTIVE
+PRD0006,P-SEDAN-06,SEDAN-PLUS-06,VehicleFamily,NPI
+PRD0007,P-COUPE-07,COUPE-PRO-07,VehicleFamily,ACTIVE
+PRD0008,P-MPV-08,MPV-MAX-08,VehicleFamily,NPI

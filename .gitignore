@@ -1,0 +1,11 @@
+.env
+.conda_env/
+__pycache__/
+*.py[cod]
+*.log
+server*.log
+uvicorn*.log
+sp-test*.log
+.DS_Store
+.vscode/
+.idea/

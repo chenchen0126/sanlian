@@ -1,0 +1,3048 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蔚来三链协同数据治理平台</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #07111f;
+      --bg-alt: #0b1220;
+      --bg-deep: #050b14;
+      --panel: rgba(16, 24, 39, 0.94);
+      --panel-strong: #111c2e;
+      --surface: #162235;
+      --surface-soft: rgba(255, 255, 255, 0.045);
+      --surface-hover: rgba(55, 215, 255, 0.08);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(55, 215, 255, 0.45);
+      --text: #edf6ff;
+      --muted: #a6b5c8;
+      --faint: #718198;
+      --primary: #37d7ff;
+      --primary-strong: #4da3ff;
+      --blue: #4da3ff;
+      --teal: #27d7c7;
+      --green: #39d98a;
+      --amber: #f2b84b;
+      --red: #ff6b73;
+      --violet: #9f8cff;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+      --shadow-soft: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --space-1: 8px;
+      --space-2: 12px;
+      --space-3: 16px;
+      --space-4: 20px;
+      --space-5: 24px;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 24% 0%, rgba(55, 215, 255, 0.10), transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(77, 163, 255, 0.08), transparent 24%),
+        linear-gradient(145deg, var(--bg) 0%, var(--bg-alt) 48%, var(--bg-deep) 100%);
+      color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(77, 163, 255, 0.026) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(77, 163, 255, 0.026) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.18) 78%);
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 272px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(9, 17, 31, 0.98), rgba(8, 13, 23, 0.97));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      height: 88px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(55, 215, 255, 0.46);
+      border-radius: 13px;
+      background: linear-gradient(145deg, rgba(55, 215, 255, 0.18), rgba(77, 163, 255, 0.08));
+      color: var(--text);
+      font-weight: 800;
+      box-shadow: 0 0 26px rgba(55, 215, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9px;
+    }
+
+    .brand-title {
+      display: grid;
+      gap: 3px;
+    }
+
+    .brand-title strong {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-title span {
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .nav {
+      flex: 1;
+      padding: 18px 12px;
+    }
+
+    .nav-label {
+      padding: 8px 12px 10px;
+      color: var(--faint);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .nav-item {
+      width: 100%;
+      position: relative;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      margin-bottom: 7px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+      transition: 0.18s ease;
+    }
+
+    .nav-item:hover,
+    .nav-item.active {
+      color: var(--text);
+      border-color: rgba(55, 215, 255, 0.24);
+      background: linear-gradient(90deg, rgba(55, 215, 255, 0.12), rgba(77, 163, 255, 0.05));
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+
+    .nav-icon {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: rgba(22, 34, 53, 0.76);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .sidebar-foot {
+      padding: 14px 16px 18px;
+      border-top: 1px solid var(--border);
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .main {
+      min-width: 0;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      min-height: 82px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) minmax(620px, auto);
+      gap: 16px;
+      align-items: center;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 17, 31, 0.88);
+      backdrop-filter: blur(18px);
+    }
+
+    .page-title {
+      display: grid;
+      gap: 4px;
+    }
+
+    .page-title strong {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .page-title span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-control {
+      display: grid;
+      gap: 5px;
+    }
+
+    .toolbar-control span {
+      color: var(--faint);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .field,
+    .select {
+      min-height: 38px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(11, 18, 32, 0.96);
+      color: var(--text);
+      outline: none;
+    }
+
+    .field::placeholder {
+      color: rgba(166, 181, 200, 0.52);
+    }
+
+    .field {
+      width: 230px;
+      padding: 0 12px;
+    }
+
+    .select {
+      max-width: 260px;
+      padding: 0 12px;
+    }
+
+    .field:focus,
+    .select:focus {
+      border-color: var(--border-strong);
+      box-shadow: 0 0 0 3px rgba(55, 215, 255, 0.10);
+    }
+
+    .btn {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: linear-gradient(180deg, rgba(22, 34, 53, 0.96), rgba(15, 25, 41, 0.96));
+      color: var(--text);
+      transition: 0.18s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(55, 215, 255, 0.10);
+      box-shadow: 0 0 0 3px rgba(55, 215, 255, 0.08);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.52;
+      box-shadow: none;
+    }
+
+    .btn.primary {
+      border-color: rgba(55, 215, 255, 0.55);
+      background: linear-gradient(135deg, #0e8eaa, #1b68d8);
+      box-shadow: 0 10px 24px rgba(27, 104, 216, 0.18);
+    }
+
+    .btn.warn {
+      border-color: rgba(233, 185, 73, 0.45);
+      color: #ffe7a3;
+      background: rgba(233, 185, 73, 0.12);
+    }
+
+    .status-pill {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid rgba(57, 217, 138, 0.28);
+      border-radius: 999px;
+      background: rgba(57, 217, 138, 0.08);
+      color: #c8f7de;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(66, 199, 119, 0.8);
+    }
+
+    .dot.off {
+      background: var(--red);
+      box-shadow: 0 0 12px rgba(255, 107, 107, 0.7);
+    }
+
+    .content {
+      padding: 28px;
+    }
+
+    .page {
+      display: none;
+    }
+
+    .page.active {
+      display: block;
+      animation: fade 0.18s ease;
+    }
+
+    @keyframes fade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h1,
+    .section-head h2 {
+      margin-bottom: 6px;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+
+    .section-head p {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .metrics {
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+    }
+
+    .two-col {
+      grid-template-columns: minmax(0, 1.15fr) minmax(330px, 0.85fr);
+      align-items: start;
+    }
+
+    .three-col {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .home-shell {
+      min-height: calc(100vh - 122px);
+      display: grid;
+      align-items: start;
+    }
+
+    .home-dashboard {
+      display: grid;
+      gap: 20px;
+    }
+
+    .home-hero {
+      position: relative;
+      min-height: 238px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 24px;
+      align-items: center;
+      overflow: hidden;
+      padding: 28px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background:
+        linear-gradient(135deg, rgba(15, 27, 46, 0.96), rgba(10, 18, 32, 0.92)),
+        radial-gradient(circle at 88% 25%, rgba(55, 215, 255, 0.12), transparent 34%);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .home-hero::before {
+      content: "";
+      position: absolute;
+      inset: auto -8% -44% 42%;
+      height: 240px;
+      border: 1px solid rgba(55, 215, 255, 0.12);
+      border-radius: 999px 0 0 0;
+      transform: rotate(-8deg);
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 14px;
+    }
+
+    .hero-kicker {
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .hero-copy h1 {
+      max-width: 780px;
+      font-size: clamp(30px, 3.4vw, 48px);
+      line-height: 1.12;
+      font-weight: 850;
+    }
+
+    .hero-copy p {
+      max-width: 820px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .hero-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 4px;
+    }
+
+    .hero-map {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 10px;
+      padding: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 16px;
+      background: rgba(5, 11, 20, 0.34);
+    }
+
+    .hero-map-row {
+      display: grid;
+      grid-template-columns: 12px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .hero-map-row i {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--row-color, var(--primary));
+      box-shadow: 0 0 14px color-mix(in srgb, var(--row-color, var(--primary)) 55%, transparent);
+    }
+
+    .hero-map-row strong {
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .home-metrics {
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+    }
+
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .home-flow {
+      display: grid;
+      gap: 14px;
+      max-width: 980px;
+    }
+
+    .flow-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 13px;
+      align-items: start;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(16, 24, 39, 0.96), rgba(13, 22, 36, 0.90));
+      box-shadow: var(--shadow-soft);
+    }
+
+    .flow-card::after {
+      content: "";
+      position: absolute;
+      top: 29px;
+      right: -18px;
+      width: 30px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(55, 215, 255, 0.35), transparent);
+    }
+
+    .flow-card:last-child::after {
+      display: none;
+    }
+
+    .flow-index {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius);
+      border: 1px solid rgba(55, 215, 255, 0.30);
+      background: rgba(55, 215, 255, 0.10);
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    .flow-content {
+      min-width: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .flow-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .flow-title span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .flow-main {
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.65;
+    }
+
+    .flow-link {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .flow-arrow {
+      width: 44px;
+      display: grid;
+      place-items: center;
+      color: var(--teal);
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .card,
+    .panel,
+    .metric-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(16px);
+    }
+
+    .card {
+      padding: var(--space-5);
+    }
+
+    .metric-card {
+      position: relative;
+      min-height: 120px;
+      padding: 18px;
+      display: grid;
+      align-content: space-between;
+      gap: 18px;
+      overflow: hidden;
+    }
+
+    .metric-card::after {
+      content: "";
+      position: absolute;
+      inset: auto 16px 14px auto;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(55, 215, 255, 0.14);
+      border-radius: 14px;
+      background: rgba(55, 215, 255, 0.05);
+    }
+
+    .metric-card span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .metric-card strong {
+      color: var(--primary);
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    .metric-card small {
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    #homeRunId {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      font-family: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    .card-head,
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .panel-head {
+      min-height: 58px;
+      margin-bottom: 0;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent);
+    }
+
+    .card-head h3,
+    .panel-head h3,
+    .panel-head strong {
+      font-size: 16px;
+      font-weight: 780;
+    }
+
+    .card-head span,
+    .panel-head span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .run-form {
+      display: grid;
+      grid-template-columns: minmax(160px, 1fr) 120px auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .scenario-form .run-form {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .check-inline {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .check-inline input {
+      width: 14px;
+      height: 14px;
+      accent-color: var(--primary);
+    }
+
+    .form-check {
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    .readonly-field {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.46);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .sim-nav {
+      display: none;
+      gap: 6px;
+      margin: 2px 0 8px 38px;
+      padding-left: 10px;
+      border-left: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .nav.sim-open .sim-nav {
+      display: grid;
+    }
+
+    .sim-nav-item {
+      width: 100%;
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--muted);
+      text-align: left;
+      white-space: nowrap;
+      transition: 0.18s ease;
+    }
+
+    .sim-nav-item:hover,
+    .sim-nav-item.active {
+      color: var(--text);
+      border-color: rgba(55, 215, 255, 0.24);
+      background: rgba(55, 215, 255, 0.08);
+    }
+
+    .sim-stepper {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .sim-step {
+      min-height: 62px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(16, 24, 39, 0.72);
+      color: var(--muted);
+      text-align: left;
+      transition: 0.18s ease;
+    }
+
+    .sim-step:hover,
+    .sim-step.active {
+      border-color: var(--border-strong);
+      background: rgba(55, 215, 255, 0.08);
+      color: var(--text);
+    }
+
+    .sim-step em {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(55, 215, 255, 0.24);
+      border-radius: 11px;
+      color: var(--primary);
+      font-style: normal;
+      font-weight: 800;
+    }
+
+    .sim-step strong {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .sim-step span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--faint);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .step-page-head {
+      margin-bottom: 14px;
+    }
+
+    .step-page-head h2 {
+      margin-bottom: 5px;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .step-page-head p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .sim-subpage {
+      display: none;
+    }
+
+    .sim-subpage.active {
+      display: block;
+      animation: fade 0.18s ease;
+    }
+
+    .scenario-form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .form-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .form-field label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .form-field .field,
+    .form-field .select {
+      width: 100%;
+      max-width: none;
+    }
+
+    .param-group {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .param-group strong {
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .param-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .storage-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .option-pill {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .option-pill.active {
+      border-color: rgba(55, 215, 255, 0.38);
+      background: rgba(55, 215, 255, 0.10);
+      color: var(--text);
+    }
+
+    .option-pill.disabled {
+      opacity: 0.46;
+    }
+
+    .run-overview {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .run-overview .kv {
+      min-width: 0;
+    }
+
+    .run-overview .kv strong {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+
+    .run-overview .kv.path-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .run-overview .kv.path-row strong {
+      text-align: left;
+      font-family: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .validation-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .check-row {
+      min-height: 46px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(11, 18, 32, 0.62);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .check-row i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 12px rgba(255, 107, 107, 0.45);
+    }
+
+    .check-row.pass i {
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(66, 199, 119, 0.55);
+    }
+
+    .mapping-table {
+      max-height: 360px;
+    }
+
+    .run-list,
+    .class-list,
+    .table-list {
+      display: grid;
+      gap: 8px;
+      max-height: 360px;
+      overflow: auto;
+      padding-right: 4px;
+      scrollbar-color: rgba(55, 215, 255, 0.28) transparent;
+    }
+
+    .list-btn {
+      width: 100%;
+      min-height: 50px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.026);
+      color: var(--text);
+      text-align: left;
+      transition: 0.18s ease;
+    }
+
+    .list-btn:hover,
+    .list-btn.active {
+      border-color: var(--border-strong);
+      background: rgba(55, 215, 255, 0.08);
+    }
+
+    .list-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.56;
+    }
+
+    .list-btn strong {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .list-btn small {
+      display: block;
+      margin-top: 3px;
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .badge {
+      min-height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(90, 169, 255, 0.24);
+      background: rgba(77, 163, 255, 0.09);
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .badge.green {
+      border-color: rgba(66, 199, 119, 0.32);
+      background: rgba(66, 199, 119, 0.1);
+      color: #a8efc4;
+    }
+
+    .badge.red {
+      border-color: rgba(255, 107, 107, 0.32);
+      background: rgba(255, 107, 107, 0.1);
+      color: #ffc1c1;
+    }
+
+    .chart {
+      display: grid;
+      gap: 10px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 128px minmax(0, 1fr) 86px;
+      gap: 10px;
+      align-items: center;
+      min-height: 30px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--teal), var(--primary-strong));
+      transition: width 0.35s ease;
+    }
+
+    .risk-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .risk-tile {
+      min-height: 112px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .risk-tile strong {
+      display: block;
+      margin: 10px 0 6px;
+      color: var(--amber);
+      font-size: 24px;
+    }
+
+    .risk-tile span,
+    .risk-tile small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .table-wrap {
+      width: 100%;
+      max-height: 520px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(7, 13, 23, 0.88);
+      scrollbar-color: rgba(55, 215, 255, 0.28) transparent;
+    }
+
+    table {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(147, 162, 183, 0.16);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #111c2e;
+      color: #c1ccdb;
+      font-weight: 780;
+    }
+
+    td {
+      color: #e7eef6;
+    }
+
+    tbody tr {
+      transition: background 0.16s ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(55, 215, 255, 0.055);
+    }
+
+    td:nth-child(1),
+    td:nth-child(2) {
+      font-family: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+    }
+
+    td {
+      max-width: 360px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .ontology-layout {
+      height: calc(100vh - 122px);
+      min-height: 660px;
+      display: grid;
+      grid-template-columns: 258px minmax(560px, 1fr) 340px;
+      gap: 16px;
+    }
+
+    .panel {
+      overflow: hidden;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .domain-list {
+      padding: 14px;
+    }
+
+    .domain-btn {
+      width: 100%;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(11, 18, 32, 0.58);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      transition: 0.18s ease;
+    }
+
+    .domain-btn:hover,
+    .domain-btn.active {
+      color: var(--text);
+      border-color: var(--domain-color, var(--blue));
+      background: rgba(55, 215, 255, 0.07);
+      box-shadow: inset 3px 0 0 var(--domain-color, var(--blue));
+    }
+
+    .domain-btn span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .domain-btn small {
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .domain-btn i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--domain-color, var(--blue));
+      box-shadow: 0 0 14px var(--domain-color, var(--blue));
+    }
+
+    .domain-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab {
+      min-height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--muted);
+    }
+
+    .tab.active {
+      color: var(--text);
+      border-color: rgba(64, 209, 200, 0.45);
+      background: rgba(64, 209, 200, 0.1);
+    }
+
+    .graph-panel {
+      position: relative;
+      min-width: 0;
+    }
+
+    .graph-shell {
+      position: relative;
+      height: calc(100% - 58px);
+      overflow: hidden;
+      background:
+        linear-gradient(rgba(77, 163, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(77, 163, 255, 0.024) 1px, transparent 1px),
+        radial-gradient(circle at 50% 42%, rgba(55, 215, 255, 0.055), transparent 44%),
+        rgba(7, 13, 23, 0.78);
+      background-size: 38px 38px, 38px 38px, auto, auto;
+    }
+
+    .graph-svg,
+    .graph-shell svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .graph-tip {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: var(--faint);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .tip-chip {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(20, 25, 32, 0.84);
+    }
+
+    .graph-legend {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+      max-width: 340px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(7, 13, 23, 0.78);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .legend-item i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--legend-color);
+    }
+
+    .node text {
+      pointer-events: none;
+      fill: #f8fbff;
+      font-size: 11.5px;
+      font-weight: 780;
+      text-anchor: middle;
+      paint-order: stroke;
+      stroke: rgba(5, 11, 20, 0.86);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+
+    .node circle {
+      stroke: rgba(237, 246, 255, 0.72);
+      stroke-width: 1.4;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.36));
+      cursor: grab;
+    }
+
+    .link {
+      stroke: rgba(155, 168, 184, 0.34);
+      stroke-width: 1.25;
+      marker-end: url(#arrow);
+    }
+
+    .link.inherit {
+      stroke-dasharray: 5 4;
+      stroke: rgba(77, 163, 255, 0.46);
+    }
+
+    .link-label {
+      fill: var(--muted);
+      font-size: 10px;
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+
+    .detail-body {
+      height: calc(100% - 58px);
+      overflow: auto;
+      padding: 16px;
+    }
+
+    .detail-title {
+      margin-bottom: 14px;
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(11, 18, 32, 0.54);
+    }
+
+    .detail-title h3 {
+      margin-bottom: 5px;
+      font-size: 20px;
+    }
+
+    .detail-title p,
+    .detail-block p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .detail-block {
+      margin-bottom: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.022);
+    }
+
+    .detail-block h4 {
+      margin-bottom: 8px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .kv-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .kv {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(13, 18, 24, 0.52);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .kv strong {
+      color: var(--text);
+      font-weight: 650;
+      text-align: right;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .tag {
+      min-height: 26px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 10px;
+      border: 1px solid rgba(90, 169, 255, 0.24);
+      border-radius: 999px;
+      background: rgba(77, 163, 255, 0.08);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      max-height: 274px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .mapping-card {
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .mapping-card strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--teal);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .mapping-card span,
+    .mapping-card small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+
+    .record-json {
+      min-height: 190px;
+      max-height: 330px;
+      overflow: auto;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #090d12;
+      color: #d8ebff;
+      font-family: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty {
+      min-height: 160px;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(135deg, rgba(55, 215, 255, 0.035), transparent),
+        rgba(255, 255, 255, 0.020);
+    }
+
+    .empty::before {
+      content: "";
+      width: 38px;
+      height: 38px;
+      margin-bottom: 10px;
+      border: 1px solid rgba(55, 215, 255, 0.18);
+      border-radius: 13px;
+      background: rgba(55, 215, 255, 0.055);
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 30;
+      max-width: min(520px, calc(100vw - 36px));
+      display: none;
+      padding: 14px 16px;
+      border: 1px solid rgba(55, 215, 255, 0.28);
+      border-radius: var(--radius);
+      background: rgba(12, 20, 34, 0.96);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      line-height: 1.6;
+      backdrop-filter: blur(14px);
+    }
+
+    .toast.show {
+      display: block;
+      animation: toastIn 0.18s ease;
+    }
+
+    .toast.success {
+      border-color: rgba(57, 217, 138, 0.34);
+      color: #cdf8e1;
+    }
+
+    .toast.error {
+      border-color: rgba(255, 107, 115, 0.40);
+      color: #ffd6d9;
+    }
+
+    .toast.info {
+      border-color: rgba(55, 215, 255, 0.30);
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .loading {
+      opacity: 0.64;
+      pointer-events: none;
+    }
+
+    @media (max-width: 1180px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: relative;
+        height: auto;
+      }
+
+      .nav {
+        display: flex;
+        gap: 8px;
+        overflow: auto;
+        padding: 10px;
+      }
+
+      .nav-label,
+      .sidebar-foot {
+        display: none;
+      }
+
+      .nav-item {
+        min-width: 132px;
+      }
+
+      .topbar,
+      .ontology-layout,
+      .two-col,
+      .scenario-grid,
+      .home-hero,
+      .flow-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .home-hero {
+        padding: 24px;
+      }
+
+      .sim-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .graph-legend {
+        display: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .content {
+        padding: 14px;
+      }
+
+      .topbar {
+        padding: 12px 14px;
+      }
+
+      .toolbar {
+        justify-content: stretch;
+      }
+
+      .field,
+      .select,
+      .btn {
+        width: 100%;
+      }
+
+      .metrics,
+      .home-metrics,
+      .three-col,
+      .risk-strip,
+      .form-grid,
+      .storage-options,
+      .run-overview,
+      .run-form,
+      .sim-stepper {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-copy h1 {
+        font-size: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">三链</div>
+        <div class="brand-title">
+          <strong>三链协同平台</strong>
+          <span>Ontology · Simulation · Governance</span>
+        </div>
+      </div>
+      <nav class="nav" aria-label="主导航">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item active" data-page="home"><span class="nav-icon">首</span><span>首页</span></button>
+        <button class="nav-item" data-page="ontology"><span class="nav-icon">体</span><span>本体管理</span></button>
+        <button class="nav-item" data-page="simulation"><span class="nav-icon">仿</span><span>业务仿真</span></button>
+        <div class="sim-nav" id="simNav" aria-label="业务仿真子页面">
+          <button class="sim-nav-item active" data-sim-page="scenario">场景参数配置</button>
+          <button class="sim-nav-item" data-sim-page="generate">数据生成</button>
+          <button class="sim-nav-item" data-sim-page="overview">生成结果概览</button>
+          <button class="sim-nav-item" data-sim-page="validation">数据校验</button>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <div>当前批次：<span id="sideRun">未选择</span></div>
+        <div>表数量：<span id="sideTables">0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="page-title">
+          <strong id="pageTitle">首页</strong>
+          <span id="pageSubtitle">三链协同流程总览</span>
+        </div>
+        <div class="toolbar">
+          <span class="status-pill"><i class="dot" id="healthDot"></i><span id="healthText">检查中</span></span>
+          <div class="toolbar-control">
+            <span>API Endpoint</span>
+            <input class="field" id="apiBase" autocomplete="off" aria-label="API 地址">
+          </div>
+          <div class="toolbar-control">
+            <span>Current Run</span>
+            <select class="select" id="runSelect" aria-label="选择批次"></select>
+          </div>
+          <button class="btn" id="refreshBtn">刷新</button>
+          <span class="badge">Demo Environment</span>
+        </div>
+      </header>
+
+      <section class="content">
+        <section class="page active" id="home">
+          <div class="home-shell">
+            <div class="home-dashboard">
+              <section class="home-hero">
+                <div class="hero-copy">
+                  <div class="hero-kicker">NIO Three-Chain Data Platform</div>
+                  <h1>蔚来三链协同数据治理平台</h1>
+                  <p>面向需求链、制造链、供应链的本体建模、数据生成与一致性校验工作台，支撑项目演示、仿真推演和数据治理闭环。</p>
+                  <div class="hero-tags">
+                    <span class="tag">Ontology Modeling</span>
+                    <span class="tag">Data Simulation</span>
+                    <span class="tag">Consistency Validation</span>
+                    <span class="tag">Supply-Demand Governance</span>
+                  </div>
+                </div>
+                <div class="hero-map" aria-label="三链协同能力地图">
+                  <div class="hero-map-row" style="--row-color: var(--violet);"><i></i><strong>需求链</strong><span>Forecast · Order</span></div>
+                  <div class="hero-map-row" style="--row-color: var(--amber);"><i></i><strong>制造链</strong><span>BOM · Capacity</span></div>
+                  <div class="hero-map-row" style="--row-color: var(--green);"><i></i><strong>供应链</strong><span>Inventory · Transit</span></div>
+                  <div class="hero-map-row" style="--row-color: var(--primary);"><i></i><strong>治理闭环</strong><span>Mapping · Check</span></div>
+                </div>
+              </section>
+
+              <div class="grid home-metrics">
+                <div class="metric-card">
+                  <span>本体类数量</span>
+                  <strong id="homeClassCount">0</strong>
+                  <small>Ontology classes</small>
+                </div>
+                <div class="metric-card">
+                  <span>关系数量</span>
+                  <strong id="homeRelationCount">0</strong>
+                  <small>Object relations</small>
+                </div>
+                <div class="metric-card">
+                  <span>当前批次</span>
+                  <strong id="homeRunId">-</strong>
+                  <small>Active run</small>
+                </div>
+                <div class="metric-card">
+                  <span>生成表数量</span>
+                  <strong id="homeTableCount">0</strong>
+                  <small>Generated tables</small>
+                </div>
+              </div>
+
+              <div class="section-head">
+                <div>
+                  <h2>三链协同工作流</h2>
+                  <p>从业务需求、制造资源、供应履约到优化求解，形成可追溯、可校验、可复用的数据治理链路。</p>
+                </div>
+              </div>
+
+              <div class="flow-grid">
+                <div class="flow-card">
+                  <div class="flow-index">01</div>
+                  <div class="flow-content">
+                    <div class="flow-title">需求链 <span>Demand Chain</span></div>
+                    <div class="flow-main">预测需求 / 客户订单 / 交付节点</div>
+                    <div class="flow-link">核心实体：Demand、DemandForecast、CustomerOrder、TakeRateProfile</div>
+                  </div>
+                </div>
+                <div class="flow-card">
+                  <div class="flow-index">02</div>
+                  <div class="flow-content">
+                    <div class="flow-title">制造链 <span>Manufacturing</span></div>
+                    <div class="flow-main">车型 / BOM / 产线 / 工厂 / 产能</div>
+                    <div class="flow-link">核心实体：Vehicle、BillOfMaterials、ProductionLine、ProductionCapability</div>
+                  </div>
+                </div>
+                <div class="flow-card">
+                  <div class="flow-index">03</div>
+                  <div class="flow-content">
+                    <div class="flow-title">供应链 <span>Supply Chain</span></div>
+                    <div class="flow-main">供应商 / 采购 / 库存 / 在途</div>
+                    <div class="flow-link">核心实体：Supplier、Supply、PurchaseOrder、InTransitShipment</div>
+                  </div>
+                </div>
+                <div class="flow-card">
+                  <div class="flow-index">04</div>
+                  <div class="flow-content">
+                    <div class="flow-title">优化求解 <span>Solver</span></div>
+                    <div class="flow-main">供需匹配 / 产能缺口 / 一致性校验</div>
+                    <div class="flow-link">输出：表级结果、风险快照、字段本体映射</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="ontology">
+          <div class="ontology-layout">
+            <aside class="panel">
+              <div class="panel-head"><strong>本体域筛选器</strong><span class="tag">Domain</span></div>
+              <div class="domain-list" id="domainList"></div>
+            </aside>
+
+            <section class="panel graph-panel">
+              <div class="panel-head">
+                <strong>三链协同本体知识图谱</strong>
+                <span class="tag" id="graphSummary">完整本体</span>
+              </div>
+              <div class="graph-shell">
+                <svg id="ontologyGraph" class="graph-svg" role="img" aria-label="三链协同本体知识图谱"></svg>
+                <div class="graph-tip">
+                  <span class="tip-chip">拖拽节点</span>
+                  <span class="tip-chip">滚轮缩放</span>
+                  <span class="tip-chip">点击查看类详情</span>
+                </div>
+                <div class="graph-legend">
+                  <span class="legend-item"><i style="--legend-color:#4da3ff"></i>产品域</span>
+                  <span class="legend-item"><i style="--legend-color:#27d7c7"></i>网络域</span>
+                  <span class="legend-item"><i style="--legend-color:#9f8cff"></i>制造域</span>
+                  <span class="legend-item"><i style="--legend-color:#39d98a"></i>需求域</span>
+                  <span class="legend-item"><i style="--legend-color:#f2b84b"></i>供应域</span>
+                  <span class="legend-item"><i style="--legend-color:#ff6b73"></i>计划域</span>
+                </div>
+              </div>
+            </section>
+
+            <aside class="panel">
+              <div class="panel-head"><strong>节点详情</strong><span class="tag">Class</span></div>
+              <div class="detail-body" id="classDetail"></div>
+            </aside>
+          </div>
+        </section>
+
+        <div class="page" id="simulation">
+          <div class="section-head">
+            <div>
+              <h1>业务场景配置与数据仿真</h1>
+              <p>按场景配置、数据生成、结果概览、数据校验组织为步骤式工作流，保持三链仿真过程可追踪、可复核。</p>
+            </div>
+            <span class="badge green" id="generateState">就绪</span>
+          </div>
+
+          <div class="sim-stepper" id="simStepper" aria-label="业务仿真步骤">
+            <button class="sim-step active" data-sim-page="scenario"><em>1</em><span><strong>场景配置</strong>Scenario setup</span></button>
+            <button class="sim-step" data-sim-page="generate"><em>2</em><span><strong>数据生成</strong>Run generation</span></button>
+            <button class="sim-step" data-sim-page="overview"><em>3</em><span><strong>结果概览</strong>Result overview</span></button>
+            <button class="sim-step" data-sim-page="validation"><em>4</em><span><strong>数据校验</strong>Validation</span></button>
+          </div>
+
+          <section class="sim-subpage active" data-sim-panel="scenario">
+            <div class="step-page-head">
+              <h2>1. 场景配置</h2>
+              <p>定义仿真批次的业务场景、日期、随机种子以及需求、制造、供应侧的静态参数。</p>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h3>场景参数配置</h3>
+                <span>Scenario Params</span>
+              </div>
+              <div class="scenario-form">
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="scenarioName">场景名称</label>
+                    <select class="select" id="scenarioName">
+                      <option value="基础场景">基础场景</option>
+                      <option value="需求高峰场景">需求高峰场景</option>
+                      <option value="供应受限场景">供应受限场景</option>
+                      <option value="运输延迟场景">运输延迟场景</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="simulationDate">仿真日期</label>
+                    <input class="field" id="simulationDate" type="date">
+                  </div>
+                  <div class="form-field">
+                    <label for="seed">随机种子</label>
+                    <input class="field" id="seed" placeholder="例如 20260516">
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="vehicleScale">车辆数量</label>
+                    <input class="field" id="vehicleScale" type="number" min="1" value="12">
+                  </div>
+                  <div class="form-field">
+                    <label for="moduleScale">模块数量</label>
+                    <input class="field" id="moduleScale" type="number" min="1" value="36">
+                  </div>
+                  <div class="form-field">
+                    <label for="nodeScale">节点数量</label>
+                    <input class="field" id="nodeScale" type="number" min="1" value="24">
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="solverReady">求解器数据改造</label>
+                    <label class="check-inline form-check" title="生成后自动应用高满足率供应商切换场景">
+                      <input id="solverReady" type="checkbox" checked>
+                      <span>高满足率供应商切换</span>
+                    </label>
+                  </div>
+                  <div class="form-field">
+                    <label for="targetFillRate">目标装配满足率</label>
+                    <input class="field" id="targetFillRate" type="number" min="0.1" max="1" step="0.01" value="0.93">
+                  </div>
+                  <div class="form-field">
+                    <label>场景说明</label>
+                    <div class="readonly-field">产能约等于需求的 93%，用于形成 90%+ 且非 100% 的求解结果</div>
+                  </div>
+                </div>
+                <div class="grid three-col">
+                  <div class="param-group">
+                    <strong>需求侧参数</strong>
+                    <div class="param-tags">
+                      <span class="tag">需求波动：中</span>
+                      <span class="tag">预测周期：周</span>
+                      <span class="tag">订单占比：40%</span>
+                    </div>
+                  </div>
+                  <div class="param-group">
+                    <strong>制造侧参数</strong>
+                    <div class="param-tags">
+                      <span class="tag">BOM复杂度：标准</span>
+                      <span class="tag">产线能力：周粒度</span>
+                      <span class="tag">良率：默认</span>
+                    </div>
+                  </div>
+                  <div class="param-group">
+                    <strong>供应侧参数</strong>
+                    <div class="param-tags">
+                      <span class="tag">供应能力：周粒度</span>
+                      <span class="tag">在途比例：默认</span>
+                      <span class="tag">运输可达：启用</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="sim-subpage" data-sim-panel="generate">
+            <div class="step-page-head">
+              <h2>2. 数据生成</h2>
+              <p>调用后端生成批次数据，选择成功批次后可按表查看本次写入结果。</p>
+            </div>
+            <div class="grid two-col">
+              <div class="card">
+                <div class="card-head">
+                  <h3>数据生成</h3>
+                  <span>POST /runs/generate</span>
+                </div>
+                <div class="scenario-form">
+                  <div class="storage-options">
+                    <span class="option-pill active">追加写入并创建 run_id</span>
+                    <span class="option-pill active">求解器可用场景</span>
+                    <span class="option-pill disabled">覆盖写入待后端支持</span>
+                  </div>
+                  <div class="run-form">
+                    <input class="field" id="runName" placeholder="run_name，可为空">
+                    <button class="btn primary" id="generateBtn">生成数据</button>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h3>批次列表</h3>
+                  <span id="runCount">0 个批次</span>
+                </div>
+                <div class="run-list" id="runList"></div>
+              </div>
+            </div>
+
+            <div class="grid two-col" style="margin-top: 14px;">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>生成数据表</h3>
+                  <span id="tableListMeta">等待批次</span>
+                </div>
+                <div class="panel-body">
+                  <input class="field" id="tableSearch" placeholder="搜索表名" style="width: 100%; margin-bottom: 12px;">
+                  <div class="table-list" id="tableList"></div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <h3 id="tableTitle">表数据</h3>
+                  <span id="tableMeta">未选择表</span>
+                </div>
+                <div class="panel-body">
+                  <div class="table-toolbar">
+                    <span class="badge" id="tablePageBadge">page 1</span>
+                    <div>
+                      <button class="btn" id="prevTablePage">上一页</button>
+                      <button class="btn" id="nextTablePage">下一页</button>
+                    </div>
+                  </div>
+                  <div class="table-wrap" id="tableRows"></div>
+                  <div class="pager" id="tablePager">0 条记录</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="sim-subpage" data-sim-panel="overview">
+            <div class="step-page-head">
+              <h2>3. 结果概览</h2>
+              <p>汇总当前 run_id 的输出位置、生成表数量、核心规模指标与字段本体映射。</p>
+            </div>
+            <div class="grid two-col">
+              <div class="card">
+                <div class="card-head">
+                  <h3>生成结果概览</h3>
+                  <span id="summaryMeta">等待数据</span>
+                </div>
+                <div class="run-overview">
+                  <div class="kv"><span>当前批次</span><strong id="currentRunId">未选择</strong></div>
+                  <div class="kv"><span>生成表数</span><strong id="currentTableCount">0</strong></div>
+                  <div class="kv"><span>数据库策略</span><strong>按 run_id 追加</strong></div>
+                  <div class="kv path-row"><span>输出位置</span><strong id="currentOutputDir">-</strong></div>
+                  <button class="btn primary" id="exportRunBtn" type="button">导出当前批次 ZIP</button>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h3>字段与本体映射</h3>
+                  <span id="mappingMeta">等待映射</span>
+                </div>
+                <div class="table-wrap mapping-table" id="mappingTable"></div>
+              </div>
+            </div>
+            <div class="grid metrics" id="metrics" style="margin-top: 14px;"></div>
+            <div class="card" style="margin-top: 14px;">
+              <div class="card-head">
+                <h3>核心数据规模</h3>
+                <span>GET /runs/{run_id}/summary</span>
+              </div>
+              <div class="chart" id="summaryBars"></div>
+            </div>
+          </section>
+
+          <section class="sim-subpage" data-sim-panel="validation">
+            <div class="step-page-head">
+              <h2>4. 数据校验</h2>
+              <p>检查批次、数据规模、映射完整性和供需/产能缺口，形成演示用风险快照。</p>
+            </div>
+            <div class="grid two-col">
+              <div class="card">
+                <div class="card-head">
+                  <h3>数据一致性校验</h3>
+                  <span id="validationMeta">等待批次</span>
+                </div>
+                <div class="validation-list" id="validationList"></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h3>风险快照</h3>
+                  <span>校验辅助</span>
+                </div>
+                <div class="risk-strip">
+                  <div class="risk-tile">
+                    <span>物料供需缺口</span>
+                    <strong id="demandRiskCount">0</strong>
+                    <small id="demandRiskTop">暂无高风险记录</small>
+                  </div>
+                  <div class="risk-tile">
+                    <span>产能缺口</span>
+                    <strong id="capacityRiskCount">0</strong>
+                    <small id="capacityRiskTop">暂无高风险记录</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="grid two-col" style="margin-top: 14px;">
+              <div class="card">
+                <div class="card-head">
+                  <h3>物料供需缺口</h3>
+                  <span id="demandGapMeta">0 条</span>
+                </div>
+                <div class="table-wrap" id="demandGapTable"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h3>产能缺口</h3>
+                  <span id="capacityGapMeta">0 条</span>
+                </div>
+                <div class="table-wrap" id="capacityGapTable"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_API_BASE = location.protocol === "http:" || location.protocol === "https:"
+      ? location.origin
+      : "http://127.0.0.1:8000";
+
+    const state = {
+      apiBase: localStorage.getItem("threeChainApiBase") || DEFAULT_API_BASE,
+      runs: [],
+      activeRunId: "",
+      latestRun: null,
+      summary: null,
+      tables: [],
+      selectedTable: "",
+      tablePage: 1,
+      tableResult: null,
+      ontologyClasses: [],
+      mapping: null,
+      selectedDomain: "全部",
+      selectedClass: "Product",
+      activeSimPage: "scenario",
+      demandGap: [],
+      capacityGap: []
+    };
+
+    const pageInfo = {
+      home: ["首页", "三链协同流程总览"],
+      ontology: ["本体管理", "三链协同本体类、属性与关系"],
+      simulation: ["业务场景配置与数据仿真", "点击左侧子页面切换模块二流程"]
+    };
+
+    const simPageInfo = {
+      scenario: "配置业务场景名称、日期、随机种子和三链侧参数",
+      generate: "调用后端生成仿真数据，并查看本次写入的业务表",
+      overview: "查看 run_id、输出位置、核心规模和字段本体映射",
+      validation: "检查批次、表清单、字段映射、关键规模和缺口结果"
+    };
+
+    const domainColors = {
+      "Product Domain": "#4da3ff",
+      "Network Domain": "#27d7c7",
+      "Manufacturing Domain": "#9f8cff",
+      "Demand Domain": "#39d98a",
+      "Supply Domain": "#f2b84b",
+      "Planning Domain": "#ff6b73"
+    };
+
+    const ontologyDomainColors = {
+      Product: "#4da3ff",
+      Network: "#27d7c7",
+      Manufacturing: "#9f8cff",
+      Demand: "#39d98a",
+      Supply: "#f2b84b",
+      Planning: "#ff6b73"
+    };
+
+    const ontologyData = {
+      domains: [
+        { id: "all", name: "全部", en: "All Domains", color: "#8b949e" },
+        { id: "Product", name: "产品域", en: "Product Domain", color: ontologyDomainColors.Product },
+        { id: "Network", name: "网络域", en: "Network Domain", color: ontologyDomainColors.Network },
+        { id: "Manufacturing", name: "制造域", en: "Manufacturing Domain", color: ontologyDomainColors.Manufacturing },
+        { id: "Demand", name: "需求域", en: "Demand Domain", color: ontologyDomainColors.Demand },
+        { id: "Supply", name: "供应域", en: "Supply Domain", color: ontologyDomainColors.Supply },
+        { id: "Planning", name: "计划策略域", en: "Planning Domain", color: ontologyDomainColors.Planning }
+      ],
+      classes: [
+        cls("Product", "产品", "Product", null, ["productId: String，物料编码/主键", "productName: String，物料描述", "unitOfMeasure: String，基础计量单位", "unitCost: Decimal，单位标准成本", "lifeCycleStage: Enum(NPI, Active, EOL)，生命周期阶段"], "产品域根类，用于统一车型、模块、零部件和原材料。"),
+        cls("Vehicle", "整车", "Product", "Product", ["vehicleSeries: String，所属车系"], "面向销售与计划的整车产品实例。"),
+        cls("Module", "核心模块", "Product", "Product", ["moduleType: Enum(BatteryPack, EDrive, Chassis, Other)，模块功能分类"], "承载电池包、电驱、底盘等核心模块。"),
+        cls("Component", "零部件", "Product", "Product", ["继承 Product"], "BOM 中被消耗的零部件对象。"),
+        cls("RawMaterial", "原材料", "Product", "Product", ["继承 Product"], "供应链上游原材料对象。"),
+        cls("ConfigurationOption", "配置选项", "Product", null, ["configId: String", "configName: String", "configCategory: String"], "车辆可选配置，能映射到具体物料。"),
+        cls("AlternateMaterialGroup", "替代料组", "Product", null, ["groupId: String", "groupName: String"], "用于描述可替代物料集合。"),
+        cls("SupplyChainNode", "供应链节点", "Network", null, ["nodeId: String", "nodeName: String", "isInfiniteSupply: Boolean", "organizationUnit: String"], "供应、生产、分拨和交付网络中的通用节点。"),
+        cls("Plant", "工厂", "Network", "SupplyChainNode", ["继承 SupplyChainNode"], "承载产线和制造能力的工厂节点。"),
+        cls("SupplierSite", "供应商节点", "Network", "SupplyChainNode", ["继承 SupplyChainNode"], "供应商侧发货或生产节点。"),
+        cls("DistributionCenter", "区域分拨中心", "Network", "SupplyChainNode", ["继承 SupplyChainNode"], "区域库存分拨与配送节点。"),
+        cls("DeliveryCenter", "交付中心", "Network", "SupplyChainNode", ["继承 SupplyChainNode"], "面向用户交付的终端节点。"),
+        cls("Region", "区域", "Network", null, ["regionCode: String", "regionName: String"], "市场、销售或供应网络中的区域维度。"),
+        cls("TransportationLane", "运输通道", "Network", null, ["transportMode: Enum(Road, Rail, Sea)", "transitTimeDays: Int"], "连接供应链节点的运输路线。"),
+        cls("ProductionLine", "产线", "Manufacturing", null, ["lineId: String", "lineName: String", "resourceType: String"], "制造链中的生产资源。"),
+        cls("ProductionCapability", "生产能力", "Manufacturing", null, ["capacityConsumptionRate: Decimal", "unitsPerHour: Decimal"], "描述产品在产线上的单位产能与消耗率。"),
+        cls("WorkCalendar", "工作日历", "Manufacturing", null, ["calendarId: String", "calendarName: String", "calendarType: Enum(PROD, TRANS, RCV)"], "用于约束生产、运输或收货节奏。"),
+        cls("DailyWorkSchedule", "日度工作排程", "Manufacturing", null, ["date: Date", "effectiveWorkHours: Decimal", "numberOfShifts: Int"], "日粒度可用工时和班次安排。"),
+        cls("BillOfMaterials", "物料清单", "Manufacturing", null, ["bomId: String", "effectiveFrom: Date", "effectiveTo: Date"], "产品到零部件和原材料的制造结构。"),
+        cls("BOMLineItem", "BOM 行项目", "Manufacturing", null, ["quantityPer: Decimal", "effectiveFrom: Date", "effectiveTo: Date"], "BOM 中单个消耗物料行。"),
+        cls("Demand", "需求", "Demand", null, ["demandId: String", "targetDate: Date", "quantity: Decimal"], "需求域根类，承载预测和订单数量。"),
+        cls("DemandForecast", "需求预测", "Demand", "Demand", ["继承 Demand"], "计划侧预测需求。"),
+        cls("CustomerOrder", "客户订单", "Demand", "Demand", ["orderDate: Date", "orderPriority: Int"], "客户侧已确认订单需求。"),
+        cls("TakeRateProfile", "选装率档案", "Demand", null, ["takeRate: Decimal", "effectiveFrom: Date", "effectiveTo: Date"], "车辆配置选装比例。"),
+        cls("DemandPlan", "需求计划", "Demand", null, ["planId: String", "planVersion: String", "planName: String", "effectiveFrom: Date", "effectiveTo: Date"], "S&OP 或滚动计划中的需求计划版本。"),
+        cls("Supply", "供应", "Supply", null, ["supplyId: String", "quantity: Decimal", "availableDate: Date"], "供应域根类，统一库存、采购订单和在途。"),
+        cls("OnHandInventory", "在手库存", "Supply", "Supply", ["inventoryStatus: Enum(Available, QualityCheck, Hold)"], "可用、质检或冻结状态库存。"),
+        cls("PurchaseOrder", "采购订单", "Supply", "Supply", ["poNumber: String"], "供应商采购订单。"),
+        cls("InTransitShipment", "在途发货", "Supply", "Supply", ["asnNumber: String", "shipDate: Date"], "运输中的供应数量。"),
+        cls("Supplier", "供应商", "Supply", null, ["supplierId: String", "supplierName: String", "location: String"], "提供物料或产能的供应商主体。"),
+        cls("SupplierCapacity", "供应商产能", "Supply", null, ["capacityId: String", "capacityType: Enum(Daily, Weekly, Monthly)", "capacityValue: Decimal", "availableCapacity: Decimal", "effectiveDate: Date", "expiryDate: Date"], "供应商对特定产品的可用产能。"),
+        cls("PlanningPolicy", "计划策略", "Planning", null, ["safetyStock: Decimal", "minimumLotSize: Int", "yieldRate: Decimal"], "产品和节点维度的库存、批量与良率策略。"),
+        cls("SourcingPolicy", "寻源策略", "Planning", null, ["sourcingPercentage: Decimal", "effectiveFrom: Date", "effectiveTo: Date"], "运输通道或来源策略比例。")
+      ],
+      relations: [
+        rel("parentProduct", "Product", "Product", "N:1", "产品层级自引用，子产品指向父产品。"),
+        rel("belongsToAlternateGroup", "Product", "AlternateMaterialGroup", "N:M", "物料加入替代料组。"),
+        rel("hasConfigurationOption", "Vehicle", "ConfigurationOption", "1:N", "整车拥有的可选配置项。"),
+        rel("mapsToProduct", "ConfigurationOption", "Product", "N:1", "配置选项映射到具体物料。"),
+        rel("locatedIn", "SupplyChainNode", "Region", "N:1", "供应链节点位于某个区域。"),
+        rel("servesRegion", "SupplyChainNode", "Region", "N:M", "供应链节点服务一个或多个区域。"),
+        rel("originNode", "TransportationLane", "SupplyChainNode", "N:1", "运输通道起点节点。"),
+        rel("destinationNode", "TransportationLane", "SupplyChainNode", "N:1", "运输通道终点节点。"),
+        rel("transportsProduct", "TransportationLane", "Product", "N:1", "运输通道承运的产品。"),
+        rel("locatedAt", "ProductionLine", "Plant", "N:1", "产线所在工厂。"),
+        rel("followsCalendar", "ProductionLine", "WorkCalendar", "N:1", "产线遵循工作日历。"),
+        rel("containsDailySchedule", "WorkCalendar", "DailyWorkSchedule", "1:N", "工作日历包含日度排程。"),
+        rel("capabilityForProduct", "ProductionCapability", "Product", "N:1", "产能面向的产品。"),
+        rel("capabilityOnLine", "ProductionCapability", "ProductionLine", "N:1", "产能所在产线。"),
+        rel("outputsProduct", "BillOfMaterials", "Product", "N:1", "BOM 输出产品。"),
+        rel("usesLine", "BillOfMaterials", "ProductionLine", "N:1", "BOM 关联产线。"),
+        rel("hasLineItem", "BillOfMaterials", "BOMLineItem", "1:N", "BOM 包含行项目。"),
+        rel("consumesProduct", "BOMLineItem", "Product", "N:1", "BOM 行消耗产品、零件或原材料。"),
+        rel("refersToAlternateGroup", "BOMLineItem", "AlternateMaterialGroup", "N:0..1", "BOM 行引用替代料组。"),
+        rel("demandForProduct", "Demand", "Product", "N:1", "需求对应产品。"),
+        rel("demandAtNode", "Demand", "SupplyChainNode", "N:1", "需求发生节点。"),
+        rel("belongsToPlan", "DemandForecast", "DemandPlan", "N:1", "需求预测属于计划版本。"),
+        rel("takeRateForVehicle", "TakeRateProfile", "Vehicle", "N:1", "选装率对应整车。"),
+        rel("takeRateForConfig", "TakeRateProfile", "ConfigurationOption", "N:1", "选装率对应配置项。"),
+        rel("takeRateLinkedToPlan", "TakeRateProfile", "DemandPlan", "N:1", "选装率链接需求计划。"),
+        rel("supplyOfProduct", "Supply", "Product", "N:1", "供应对应产品。"),
+        rel("supplyAtNode", "Supply", "SupplyChainNode", "N:1", "供应所在节点。"),
+        rel("ownedBy", "Supply", "SupplyChainNode", "N:1", "供应归属节点。"),
+        rel("fulfilledViaLane", "InTransitShipment", "TransportationLane", "N:0..1", "在途供应通过运输通道履约。"),
+        rel("providesProduct", "Supplier", "Product", "N:M", "供应商提供产品。"),
+        rel("capacityDefinedForSupplier", "SupplierCapacity", "Supplier", "N:1", "产能定义到供应商。"),
+        rel("capacityDefinedForProduct", "SupplierCapacity", "Product", "N:1", "产能定义到产品。"),
+        rel("providesCapacity", "Supplier", "SupplierCapacity", "1:N", "供应商提供产能。"),
+        rel("requiresCapacity", "Product", "SupplierCapacity", "1:N", "产品需求占用供应商产能。"),
+        rel("policyForProduct", "PlanningPolicy", "Product", "N:1", "计划策略作用于产品。"),
+        rel("policyAtNode", "PlanningPolicy", "SupplyChainNode", "N:1", "计划策略作用于节点。"),
+        rel("sourcingForLane", "SourcingPolicy", "TransportationLane", "N:1", "寻源策略作用于运输通道。")
+      ]
+    };
+
+    const metricConfig = [
+      ["vehicle_count", "整车 SKU", "产品链"],
+      ["module_count", "核心模块", "产品链"],
+      ["forecast_demand_qty", "预测需求", "需求链"],
+      ["material_need_qty", "物料需求", "制造链"],
+      ["on_hand_qty", "现有库存", "供应链"],
+      ["inbound_qty", "在途数量", "供应链"],
+      ["weekly_capacity_qty", "周产能", "制造链"],
+      ["order_demand_qty", "订单需求", "需求链"]
+    ];
+
+    const $ = selector => document.querySelector(selector);
+    const $$ = selector => [...document.querySelectorAll(selector)];
+    let currentDomain = "all";
+
+    function cls(id, name, domain, parent, properties, desc) {
+      return { id, name, domain, parent, properties, desc };
+    }
+
+    function rel(id, domain, range, cardinality, desc) {
+      return { id, domain, range, cardinality, desc };
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatNumber(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return value ?? "-";
+      return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 }).format(num);
+    }
+
+    function formatDate(value) {
+      if (!value) return "-";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function setHealth(ok, text) {
+      $("#healthDot").classList.toggle("off", !ok);
+      $("#healthText").textContent = text;
+    }
+
+    function showToast(message, type = "") {
+      const toast = $("#toast");
+      toast.textContent = message;
+      const inferredType = type || (message.includes("失败") || message.includes("无法") ? "error" : message.includes("成功") ? "success" : "info");
+      toast.classList.remove("success", "error", "info");
+      toast.classList.add(inferredType);
+      toast.classList.add("show");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 5200);
+    }
+
+    function successfulRuns() {
+      return state.runs.filter(run => run.status === "SUCCESS");
+    }
+
+    function resetRunData() {
+      state.summary = null;
+      state.tables = [];
+      state.selectedTable = "";
+      state.tablePage = 1;
+      state.tableResult = null;
+      state.demandGap = [];
+      state.capacityGap = [];
+    }
+
+    function renderHomeDashboard() {
+      $("#homeClassCount").textContent = formatNumber(ontologyData.classes.length);
+      $("#homeRelationCount").textContent = formatNumber(ontologyData.relations.length);
+      $("#homeRunId").textContent = state.activeRunId || "-";
+      $("#homeTableCount").textContent = formatNumber(state.tables.length || 0);
+    }
+
+    function renderNoRunState(message = "暂无可查询的成功批次。请先生成新批次，或确认 MySQL 中已有 status = SUCCESS 的 simulation_run。") {
+      resetRunData();
+      renderHomeDashboard();
+      renderSummary();
+      renderTables();
+      renderRisks();
+      renderValidation();
+      renderSideInfo();
+      $("#summaryMeta").textContent = message;
+      $("#tableListMeta").textContent = "等待成功批次";
+      $("#tableTitle").textContent = "表数据";
+      $("#tableMeta").textContent = "未选择表";
+      $("#tableRows").innerHTML = `<div class="empty">${escapeHtml(message)}</div>`;
+      $("#tablePager").textContent = "0 条记录";
+      $("#tablePageBadge").textContent = "page 1";
+    }
+
+    async function api(path, options = {}) {
+      const base = state.apiBase.replace(/\/$/, "");
+      const response = await fetch(`${base}${path}`, {
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        ...options
+      });
+      const text = await response.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = text;
+      }
+      if (!response.ok) {
+        const detail = data && typeof data === "object" && "detail" in data ? data.detail : text;
+        throw new Error(detail || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    function switchPage(pageId) {
+      $$(".page").forEach(page => page.classList.toggle("active", page.id === pageId));
+      $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.page === pageId));
+      $(".nav").classList.toggle("sim-open", pageId === "simulation");
+      $("#pageTitle").textContent = pageInfo[pageId][0];
+      $("#pageSubtitle").textContent = pageInfo[pageId][1];
+      if (pageId === "ontology") window.setTimeout(() => renderOntologyGraph(currentDomain), 40);
+      if (pageId === "simulation") switchSimPage(state.activeSimPage);
+    }
+
+    function switchSimPage(pageId) {
+      state.activeSimPage = pageId;
+      $$(".sim-nav-item").forEach(tab => tab.classList.toggle("active", tab.dataset.simPage === pageId));
+      $$(".sim-step").forEach(step => step.classList.toggle("active", step.dataset.simPage === pageId));
+      $$(".sim-subpage").forEach(panel => panel.classList.toggle("active", panel.dataset.simPanel === pageId));
+      if ($("#simulation").classList.contains("active")) {
+        $("#pageSubtitle").textContent = simPageInfo[pageId] || pageInfo.simulation[1];
+      }
+    }
+
+    function initStaticOntology() {
+      renderDomainFilters();
+      showClassDetail("Vehicle");
+      window.setTimeout(() => renderOntologyGraph(currentDomain), 40);
+    }
+
+    async function refreshAll() {
+      document.body.classList.add("loading");
+      let healthOk = false;
+      try {
+        await api("/health");
+        healthOk = true;
+        setHealth(true, "后端在线");
+        await loadMapping();
+        await loadRuns();
+        const successRuns = successfulRuns();
+        if (!successRuns.some(run => run.run_id === state.activeRunId)) {
+          const latest = await loadLatestRun();
+          state.activeRunId = latest?.run_id || successRuns[0]?.run_id || "";
+        }
+        renderRuns();
+        renderRunSelect();
+        if (state.activeRunId) {
+          try {
+            await loadRunContext();
+          } catch (error) {
+            showToast(`读取批次数据失败：${error.message}`);
+            renderNoRunState("当前批次不可查询，请选择一个 SUCCESS 批次或重新生成。");
+          }
+        } else {
+          renderNoRunState();
+        }
+      } catch (error) {
+        setHealth(false, healthOk ? "数据库异常" : "后端未连接");
+        state.activeRunId = "";
+        renderRuns();
+        renderRunSelect();
+        renderNoRunState(healthOk ? "后端已启动，但批次接口读取失败。请检查 MySQL、DATABASE_URL 和 simulation_run 表。" : "无法连接后端。请先启动 FastAPI 服务。");
+        showToast(`${healthOk ? "读取批次失败" : "无法连接后端"}：${error.message}`);
+      } finally {
+        document.body.classList.remove("loading");
+      }
+    }
+
+    async function loadRuns() {
+      state.runs = await api("/runs");
+      $("#runCount").textContent = `${state.runs.length} 个批次`;
+    }
+
+    async function loadLatestRun() {
+      try {
+        state.latestRun = await api("/runs/latest");
+        return state.latestRun;
+      } catch {
+        state.latestRun = null;
+        return null;
+      }
+    }
+
+    async function loadMapping() {
+      try {
+        state.mapping = await api("/ontology/table-field-mapping");
+      } catch {
+        state.mapping = null;
+      }
+      renderMapping();
+    }
+
+    async function loadRunContext() {
+      const runId = encodeURIComponent(state.activeRunId);
+      const [summary, tables, demandGap, capacityGap] = await Promise.all([
+        api(`/runs/${runId}/summary`),
+        api(`/runs/${runId}/tables`),
+        api(`/runs/${runId}/demand-supply-gap?limit=100`),
+        api(`/runs/${runId}/capacity-gap?limit=100`)
+      ]);
+      state.summary = summary;
+      state.tables = tables;
+      state.demandGap = demandGap;
+      state.capacityGap = capacityGap;
+      if (!state.selectedTable && tables.length) state.selectedTable = tables[0].table_name;
+      renderSummary();
+      renderTables();
+      renderRisks();
+      renderValidation();
+      renderSideInfo();
+      if (state.selectedTable) await loadTableRows(1);
+      setHealth(true, "数据已同步");
+    }
+
+    function renderSideInfo() {
+      $("#sideRun").textContent = state.activeRunId || "未选择";
+      $("#sideTables").textContent = state.tables.length;
+      renderHomeDashboard();
+    }
+
+    function renderRunSelect() {
+      const select = $("#runSelect");
+      select.innerHTML = state.runs.length
+        ? state.runs.map(run => `<option value="${escapeHtml(run.run_id)}" ${run.run_id === state.activeRunId ? "selected" : ""} ${run.status !== "SUCCESS" ? "disabled" : ""}>${escapeHtml(run.run_id)}${run.status !== "SUCCESS" ? ` (${escapeHtml(run.status)})` : ""}</option>`).join("")
+        : `<option value="">暂无批次</option>`;
+    }
+
+    function renderRuns() {
+      const host = $("#runList");
+      if (!state.runs.length) {
+        host.innerHTML = `<div class="empty">暂无批次。</div>`;
+        return;
+      }
+      host.innerHTML = state.runs.map(run => `
+        <button class="list-btn ${run.run_id === state.activeRunId ? "active" : ""}" data-run="${escapeHtml(run.run_id)}" ${run.status !== "SUCCESS" ? "disabled" : ""}>
+          <span>
+            <strong>${escapeHtml(run.run_name || run.run_id)}</strong>
+            <small>${escapeHtml(run.run_id)} · ${formatDate(run.generated_at)} · seed ${escapeHtml(run.seed ?? "-")}</small>
+          </span>
+          <em class="badge ${run.status === "SUCCESS" ? "green" : "red"}">${escapeHtml(run.status)}</em>
+        </button>
+      `).join("");
+      host.querySelectorAll("[data-run]").forEach(button => {
+        button.addEventListener("click", () => selectRun(button.dataset.run));
+      });
+    }
+
+    async function selectRun(runId) {
+      if (!runId || runId === state.activeRunId) return;
+      const run = state.runs.find(item => item.run_id === runId);
+      if (run && run.status !== "SUCCESS") {
+        showToast("只能查询 status = SUCCESS 的批次。");
+        return;
+      }
+      state.activeRunId = runId;
+      state.selectedTable = "";
+      state.tablePage = 1;
+      renderRuns();
+      renderRunSelect();
+      await loadRunContext();
+    }
+
+    function renderSummary() {
+      const summary = state.summary || {};
+      renderHomeDashboard();
+      $("#metrics").innerHTML = metricConfig.slice(0, 4).map(([key, label, group]) => `
+        <div class="metric-card">
+          <span>${label}</span>
+          <strong>${formatNumber(summary[key] || 0)}</strong>
+          <small>${group}</small>
+        </div>
+      `).join("");
+
+      $("#summaryMeta").textContent = summary.run_id ? `run_id ${summary.run_id}` : "等待数据";
+      $("#currentRunId").textContent = state.activeRunId || "未选择";
+      $("#currentTableCount").textContent = state.tables.length;
+      const activeRun = state.runs.find(run => run.run_id === state.activeRunId) || state.latestRun || {};
+      $("#currentOutputDir").textContent = activeRun.output_dir || "-";
+      const rows = metricConfig.map(([key, label]) => ({ key, label, value: Number(summary[key] || 0) }));
+      const max = Math.max(...rows.map(row => row.value), 1);
+      $("#summaryBars").innerHTML = rows.map(row => `
+        <div class="bar-row">
+          <span>${row.label}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(3, row.value / max * 100)}%"></div></div>
+          <strong>${formatNumber(row.value)}</strong>
+        </div>
+      `).join("");
+    }
+
+    async function generateRun() {
+      const manualRunName = $("#runName").value.trim();
+      const scenarioName = $("#scenarioName").value;
+      const simulationDate = $("#simulationDate").value;
+      const seedText = $("#seed").value.trim();
+      const targetFillRate = Number($("#targetFillRate").value || 0.93);
+      const vehicleScale = Number($("#vehicleScale").value || 8);
+      const moduleScale = Number($("#moduleScale").value || 24);
+      const nodeScale = Number($("#nodeScale").value || 26);
+      const payload = {
+        run_name: manualRunName || `${scenarioName}${simulationDate ? `_${simulationDate}` : ""}`,
+        seed: seedText ? Number(seedText) : null,
+        scenario_name: scenarioName,
+        simulation_date: simulationDate || null,
+        vehicle_scale: vehicleScale,
+        module_scale: moduleScale,
+        node_scale: nodeScale,
+        solver_ready: $("#solverReady").checked,
+        target_fill_rate: targetFillRate
+      };
+      if (payload.seed !== null && !Number.isInteger(payload.seed)) {
+        showToast("seed 必须是整数。");
+        return;
+      }
+      if (payload.solver_ready && (!(targetFillRate > 0) || targetFillRate > 1)) {
+        showToast("目标满足率必须在 0 到 1 之间。");
+        return;
+      }
+      if (![vehicleScale, moduleScale, nodeScale].every(value => Number.isInteger(value) && value > 0)) {
+        showToast("车辆、模块和节点数量必须是正整数。");
+        return;
+      }
+      $("#generateState").textContent = "生成中";
+      $("#generateBtn").disabled = true;
+      try {
+        const result = await api("/runs/generate", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        state.activeRunId = result.run_id;
+        state.selectedTable = "";
+        state.selectedClass = "";
+        await refreshAll();
+        switchSimPage("overview");
+        showToast(`批次生成成功：${result.run_id}`);
+      } catch (error) {
+        showToast(`生成失败：${error.message}`);
+      } finally {
+        $("#generateState").textContent = "就绪";
+        $("#generateBtn").disabled = false;
+      }
+    }
+
+    function exportRun() {
+      if (!state.activeRunId) {
+        showToast("请先选择一个成功批次。");
+        return;
+      }
+      const base = state.apiBase.replace(/\/$/, "");
+      const runId = encodeURIComponent(state.activeRunId);
+      window.location.href = `${base}/runs/${runId}/export.zip`;
+    }
+
+    function renderTables() {
+      const keyword = $("#tableSearch").value.trim().toLowerCase();
+      const tables = state.tables.filter(item => item.table_name.toLowerCase().includes(keyword));
+      $("#tableListMeta").textContent = `${tables.length} / ${state.tables.length} 张表`;
+      $("#tableList").innerHTML = tables.length
+        ? tables.map(item => `
+          <button class="list-btn ${item.table_name === state.selectedTable ? "active" : ""}" data-table="${escapeHtml(item.table_name)}">
+            <span>
+              <strong>${escapeHtml(item.table_name)}</strong>
+              <small>${formatNumber(item.row_count)} rows</small>
+            </span>
+            <em class="badge">${formatNumber(item.row_count)}</em>
+          </button>
+        `).join("")
+        : `<div class="empty">没有匹配的数据表。</div>`;
+      $("#tableList").querySelectorAll("[data-table]").forEach(button => {
+        button.addEventListener("click", () => {
+          state.selectedTable = button.dataset.table;
+          loadTableRows(1);
+          renderTables();
+        });
+      });
+    }
+
+    async function loadTableRows(page) {
+      if (!state.activeRunId || !state.selectedTable) return;
+      state.tablePage = Math.max(1, page);
+      const runId = encodeURIComponent(state.activeRunId);
+      const table = encodeURIComponent(state.selectedTable);
+      try {
+        state.tableResult = await api(`/runs/${runId}/tables/${table}?page=${state.tablePage}&page_size=50`);
+        renderTableRows();
+      } catch (error) {
+        showToast(`读取表失败：${error.message}`);
+      }
+    }
+
+    function renderTableRows() {
+      const result = state.tableResult;
+      $("#tableTitle").textContent = state.selectedTable || "表数据";
+      if (!result || !result.rows.length) {
+        $("#tableRows").innerHTML = `<div class="empty">当前页暂无记录。</div>`;
+        $("#tableMeta").textContent = "0 条";
+        $("#tablePager").textContent = "0 条记录";
+        $("#tablePageBadge").textContent = `page ${state.tablePage}`;
+        return;
+      }
+      $("#tableMeta").textContent = `${formatNumber(result.total)} 条`;
+      $("#tablePageBadge").textContent = `page ${result.page}`;
+      $("#tablePager").textContent = `第 ${result.page} 页 · 每页 ${result.page_size} 条 · 共 ${formatNumber(result.total)} 条`;
+      $("#tableRows").innerHTML = makeTable(result.rows, null, row => {
+        const firstKey = Object.keys(row)[1] || Object.keys(row)[0];
+        return String(row[firstKey] ?? "");
+      });
+    }
+
+    function makeTable(rows, columns = null, rowIdGetter = null) {
+      if (!rows || !rows.length) return `<div class="empty">暂无数据。</div>`;
+      const keys = columns || Object.keys(rows[0]);
+      return `
+        <table>
+          <thead><tr>${keys.map(key => `<th>${escapeHtml(key)}</th>`).join("")}</tr></thead>
+          <tbody>
+            ${rows.map((row, index) => `
+              <tr data-row-index="${index}" ${rowIdGetter ? `title="${escapeHtml(rowIdGetter(row))}"` : ""}>
+                ${keys.map(key => `<td>${escapeHtml(row[key])}</td>`).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderRisks() {
+      const highDemand = state.demandGap.filter(item => item.risk_level === "HIGH");
+      const highCapacity = state.capacityGap.filter(item => item.risk_level === "HIGH");
+      $("#demandRiskCount").textContent = highDemand.length;
+      $("#capacityRiskCount").textContent = highCapacity.length;
+      $("#demandRiskTop").textContent = highDemand[0]
+        ? `${highDemand[0].module_id} 缺口 ${formatNumber(highDemand[0].gap_qty)}`
+        : "暂无高风险记录";
+      $("#capacityRiskTop").textContent = highCapacity[0]
+        ? `${highCapacity[0].vehicle_id} 缺口 ${formatNumber(highCapacity[0].gap_qty)}`
+        : "暂无高风险记录";
+
+      $("#demandGapMeta").textContent = `${state.demandGap.length} 条`;
+      $("#capacityGapMeta").textContent = `${state.capacityGap.length} 条`;
+      $("#demandGapTable").innerHTML = makeTable(state.demandGap, ["module_id", "week_start", "need_qty", "inventory_qty", "inbound_qty", "gap_qty", "risk_level"]);
+      $("#capacityGapTable").innerHTML = makeTable(state.capacityGap, ["vehicle_id", "plant_node_id", "week_start", "demand_qty", "capacity_qty", "gap_qty", "risk_level"]);
+    }
+
+    function renderValidation() {
+      const totalRows = state.tables.reduce((sum, item) => sum + Number(item.row_count || 0), 0);
+      const summary = state.summary || {};
+      const checks = [
+        ["主键批次", Boolean(state.activeRunId), state.activeRunId || "等待 run_id"],
+        ["生成表清单", state.tables.length >= 30, `${state.tables.length} 张表`],
+        ["核心数据规模", Number(summary.vehicle_count || 0) > 0 && Number(summary.module_count || 0) > 0, `整车 ${formatNumber(summary.vehicle_count || 0)} / 模块 ${formatNumber(summary.module_count || 0)}`],
+        ["需求与库存数值", Number(summary.forecast_demand_qty || 0) >= 0 && Number(summary.on_hand_qty || 0) >= 0, "非负数量校验"],
+        ["字段本体映射", Boolean(state.mapping?.mappings?.length), `${state.mapping?.mappings?.length || 0} 张映射表`],
+        ["供需缺口分析", Array.isArray(state.demandGap), `${state.demandGap.length} 条记录`],
+        ["产能缺口分析", Array.isArray(state.capacityGap), `${state.capacityGap.length} 条记录`],
+        ["MySQL 记录量", totalRows > 0, `${formatNumber(totalRows)} 行`]
+      ];
+      $("#validationMeta").textContent = `${checks.filter(item => item[1]).length} / ${checks.length} 通过`;
+      $("#validationList").innerHTML = checks.map(([label, ok, detail]) => `
+        <div class="check-row ${ok ? "pass" : ""}">
+          <i></i>
+          <span>${escapeHtml(label)}</span>
+          <strong>${escapeHtml(detail)}</strong>
+        </div>
+      `).join("");
+    }
+
+    function renderMapping() {
+      const mappings = state.mapping?.mappings || [];
+      if (!mappings.length) {
+        $("#mappingMeta").textContent = "暂无映射";
+        $("#mappingTable").innerHTML = `<div class="empty">等待后端返回字段与本体映射。</div>`;
+        return;
+      }
+      const rows = mappings.flatMap(item => item.fields.map(field => ({
+        "数据表": item.table_name,
+        "字段": field.field_name,
+        "对应本体对象": field.ontology_target,
+        "映射类型": field.mapping_type
+      }))).slice(0, 120);
+      $("#mappingMeta").textContent = `${mappings.length} 张表 / ${rows.length} 个字段`;
+      $("#mappingTable").innerHTML = makeTable(rows, ["数据表", "字段", "对应本体对象", "映射类型"]);
+      renderValidation();
+    }
+
+    function renderDomainFilters() {
+      const host = $("#domainList");
+      host.innerHTML = ontologyData.domains.map(domain => `
+        <button class="domain-btn ${domain.id === currentDomain ? "active" : ""}" style="--domain-color:${domain.color}" data-domain="${escapeHtml(domain.id)}">
+          <span><i></i> ${escapeHtml(domain.name)}</span>
+          <small>${escapeHtml(domain.en)}</small>
+        </button>
+      `).join("");
+      host.querySelectorAll("[data-domain]").forEach(button => {
+        button.addEventListener("click", () => renderOntologyGraph(button.dataset.domain));
+      });
+    }
+
+    function renderOntologyGraph(domainFilter = "all") {
+      currentDomain = domainFilter;
+      renderDomainFilters();
+      const domain = ontologyData.domains.find(item => item.id === domainFilter);
+      $("#graphSummary").textContent = domainFilter === "all" ? "完整本体" : `${domain.name}筛选`;
+
+      if (!window.d3) {
+        $("#graphSummary").textContent = "D3 资源加载中";
+        const graph = $("#ontologyGraph");
+        if (graph) graph.innerHTML = "";
+        return;
+      }
+
+      const svg = d3.select("#ontologyGraph");
+      svg.selectAll("*").remove();
+      const container = svg.node().parentElement;
+      const width = Math.max(container.clientWidth, 720);
+      const height = Math.max(container.clientHeight, 520);
+      svg.attr("viewBox", [0, 0, width, height]);
+
+      svg.append("defs").append("marker")
+        .attr("id", "arrow")
+        .attr("viewBox", "0 -5 10 10")
+        .attr("refX", 21)
+        .attr("refY", 0)
+        .attr("markerWidth", 6)
+        .attr("markerHeight", 6)
+        .attr("orient", "auto")
+        .append("path")
+        .attr("d", "M0,-5L10,0L0,5")
+        .attr("fill", "rgba(155, 168, 184, 0.72)");
+
+      const classSet = new Set();
+      ontologyData.classes.forEach(item => {
+        if (domainFilter === "all" || item.domain === domainFilter) classSet.add(item.id);
+      });
+      ontologyData.relations.forEach(item => {
+        if (domainFilter === "all" || classSet.has(item.domain) || classSet.has(item.range)) {
+          classSet.add(item.domain);
+          classSet.add(item.range);
+        }
+      });
+
+      const nodes = ontologyData.classes
+        .filter(item => classSet.has(item.id))
+        .map(item => ({ ...item }));
+
+      const links = [
+        ...ontologyData.classes
+          .filter(item => item.parent && classSet.has(item.id) && classSet.has(item.parent))
+          .map(item => ({ source: item.id, target: item.parent, label: "subClassOf", kind: "inherit" })),
+        ...ontologyData.relations
+          .filter(item => classSet.has(item.domain) && classSet.has(item.range))
+          .map(item => ({ source: item.domain, target: item.range, label: item.id, kind: "object" }))
+      ];
+
+      const zoomLayer = svg.append("g");
+      svg.call(d3.zoom().scaleExtent([0.35, 2.8]).on("zoom", event => zoomLayer.attr("transform", event.transform)));
+
+      const simulation = d3.forceSimulation(nodes)
+        .force("link", d3.forceLink(links).id(d => d.id).distance(d => d.kind === "inherit" ? 95 : 145).strength(0.55))
+        .force("charge", d3.forceManyBody().strength(-620))
+        .force("center", d3.forceCenter(width / 2, height / 2))
+        .force("collision", d3.forceCollide().radius(54));
+
+      const link = zoomLayer.append("g")
+        .selectAll("line")
+        .data(links)
+        .join("line")
+        .attr("class", d => `link ${d.kind}`);
+
+      const label = zoomLayer.append("g")
+        .selectAll("text")
+        .data(links)
+        .join("text")
+        .attr("class", "link-label")
+        .text(d => d.label);
+
+      const node = zoomLayer.append("g")
+        .selectAll("g")
+        .data(nodes)
+        .join("g")
+        .attr("class", "node")
+        .call(d3.drag()
+          .on("start", dragStarted)
+          .on("drag", dragged)
+          .on("end", dragEnded))
+        .on("click", (event, d) => showClassDetail(d.id));
+
+      node.append("circle")
+        .attr("r", d => d.parent ? 22 : 27)
+        .attr("fill", d => ontologyDomainColors[d.domain]);
+
+      node.append("title").text(d => `${d.id}（${d.name}）`);
+      node.append("text").attr("dy", 4).text(d => d.id.length > 18 ? `${d.id.slice(0, 17)}...` : d.id);
+      node.append("text").attr("dy", 38).attr("fill", "var(--muted)").text(d => d.name);
+
+      simulation.on("tick", () => {
+        link
+          .attr("x1", d => d.source.x)
+          .attr("y1", d => d.source.y)
+          .attr("x2", d => d.target.x)
+          .attr("y2", d => d.target.y);
+        label
+          .attr("x", d => (d.source.x + d.target.x) / 2)
+          .attr("y", d => (d.source.y + d.target.y) / 2);
+        node.attr("transform", d => `translate(${d.x},${d.y})`);
+      });
+
+      function dragStarted(event) {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        event.subject.fx = event.subject.x;
+        event.subject.fy = event.subject.y;
+      }
+
+      function dragged(event) {
+        event.subject.fx = event.x;
+        event.subject.fy = event.y;
+      }
+
+      function dragEnded(event) {
+        if (!event.active) simulation.alphaTarget(0);
+        event.subject.fx = null;
+        event.subject.fy = null;
+      }
+
+      const defaultId = nodes.find(item => item.id === "Vehicle")?.id || nodes[0]?.id;
+      if (defaultId) showClassDetail(defaultId);
+    }
+
+    function showClassDetail(classId) {
+      const item = ontologyData.classes.find(clsItem => clsItem.id === classId);
+      const host = $("#classDetail");
+      if (!item) {
+        host.innerHTML = `<div class="empty">请选择一个本体类节点查看详情。</div>`;
+        return;
+      }
+      const domain = ontologyData.domains.find(domainItem => domainItem.id === item.domain);
+      const relatedRelations = ontologyData.relations.filter(relation => relation.domain === item.id || relation.range === item.id);
+      const children = ontologyData.classes.filter(clsItem => clsItem.parent === item.id);
+      host.innerHTML = `
+        <div class="detail-title">
+          <h3 style="color:${ontologyDomainColors[item.domain]}">${escapeHtml(item.id)}</h3>
+          <p>${escapeHtml(item.name)} · ${escapeHtml(domain.name)} / ${escapeHtml(domain.en)}</p>
+        </div>
+        <div class="detail-block">
+          <h4>基础信息</h4>
+          <div class="kv-list">
+            <div class="kv"><span>类名</span><strong>${escapeHtml(item.id)}</strong></div>
+            <div class="kv"><span>中文名</span><strong>${escapeHtml(item.name)}</strong></div>
+            <div class="kv"><span>所属领域</span><strong>${escapeHtml(domain.name)}</strong></div>
+            <div class="kv"><span>父类</span><strong>${escapeHtml(item.parent || "无")}</strong></div>
+          </div>
+        </div>
+        <div class="detail-block">
+          <h4>属性列表</h4>
+          <div class="tag-list">${item.properties.map(prop => `<span class="tag">${escapeHtml(prop)}</span>`).join("")}</div>
+        </div>
+        <div class="detail-block">
+          <h4>相关关系</h4>
+          <div class="kv-list">
+            ${relatedRelations.map(relation => `<div class="kv"><span>${escapeHtml(relation.id)}</span><strong>${escapeHtml(relation.domain)} → ${escapeHtml(relation.range)} · ${escapeHtml(relation.cardinality)}</strong></div>`).join("") || `<div class="kv"><span>对象关系</span><strong>暂无直接对象关系</strong></div>`}
+            ${children.map(child => `<div class="kv"><span>subClassOf</span><strong>${escapeHtml(child.id)} → ${escapeHtml(item.id)}</strong></div>`).join("")}
+          </div>
+        </div>
+        <div class="detail-block">
+          <h4>业务说明</h4>
+          <p>${escapeHtml(item.desc)}</p>
+        </div>
+      `;
+    }
+
+    function bindEvents() {
+      $$(".nav-item").forEach(item => item.addEventListener("click", () => switchPage(item.dataset.page)));
+      $("#apiBase").value = state.apiBase;
+      $("#simulationDate").valueAsDate = new Date();
+      $("#apiBase").addEventListener("change", () => {
+        state.apiBase = $("#apiBase").value.trim() || DEFAULT_API_BASE;
+        localStorage.setItem("threeChainApiBase", state.apiBase);
+        refreshAll();
+      });
+      $("#refreshBtn").addEventListener("click", refreshAll);
+      $("#generateBtn").addEventListener("click", generateRun);
+      $("#exportRunBtn").addEventListener("click", exportRun);
+      $$(".sim-nav-item").forEach(item => item.addEventListener("click", () => {
+        switchPage("simulation");
+        switchSimPage(item.dataset.simPage);
+      }));
+      $$(".sim-step").forEach(item => item.addEventListener("click", () => {
+        switchPage("simulation");
+        switchSimPage(item.dataset.simPage);
+      }));
+      $("#runSelect").addEventListener("change", event => selectRun(event.target.value));
+      $("#tableSearch").addEventListener("input", renderTables);
+      $("#prevTablePage").addEventListener("click", () => loadTableRows(state.tablePage - 1));
+      $("#nextTablePage").addEventListener("click", () => {
+        const result = state.tableResult;
+        if (result && result.page * result.page_size >= result.total) return;
+        loadTableRows(state.tablePage + 1);
+      });
+      window.addEventListener("resize", () => renderOntologyGraph(currentDomain));
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initStaticOntology();
+      bindEvents();
+      renderHomeDashboard();
+      refreshAll();
+    });
+  </script>
+</body>
+</html>

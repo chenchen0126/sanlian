@@ -1,0 +1,30 @@
+Production-driven high-fill supplier-switch v0.1.2 scenario
+============================================================
+
+Dataset directory:
+  v0_1_2/mock/mock_output_v2
+
+Core design:
+  - Vehicle fulfillment is driven by module procurement + vehicle assembly + plant-to-warehouse + warehouse-to-customer flow.
+  - Existing Vehicle/Module initial and inbound quantities are set to 0 so stock does not trivially satisfy demand.
+  - Dedicated assembly resources are added at plant NOD0001 for every demand vehicle-week.
+  - All demand vehicles ship from plant NOD0001 to warehouse NOD0005, then to customer nodes.
+  - Supplier NOD0014 is fast but expensive: lead_time_days=0, purchase_cost=1500.0.
+  - Supplier NOD0011 is slow but cheap: lead_time_days=14, purchase_cost=500.0.
+  - Early demand weeks require fast supplier procurement because slow supplier arrivals are too late.
+  - Later demand weeks can switch to the slow supplier because orders placed earlier can arrive in time.
+  - Vehicle assembly capacity is capped at about 93.0% of vehicle-week demand to keep total fill rate in the 90%+ range.
+
+Generated scope:
+  vehicles=8
+  modules=24
+  weeks=7
+
+Expected solve behavior:
+  - total fill rate around 93%
+  - weighted fill rate around 95%
+  - production_qty equals matched_qty
+  - plant_to_warehouse transfer equals matched_qty
+  - warehouse_to_customer transfer equals matched_qty
+  - procurement uses both NOD0014 and NOD0011
+  - supplier switching is visible in procurement_plan.csv and supplier_allocation_diagnostics.csv

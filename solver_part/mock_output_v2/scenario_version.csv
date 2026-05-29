@@ -1,0 +1,4 @@
+﻿scenario_id,demand_version,bom_version,supply_version,policy_version,snapshot_ts,status,created_at
+SCN0001,V2,V3,S2,POL0004,2026-03-23,DRAFT,2026-03-21
+SCN0002,V2,V2,S1,POL0001,2026-03-25,FROZEN,2026-03-24
+SCN0003,V3,V3,S3,POL0001,2026-03-27,PUBLISHED,2026-03-27
